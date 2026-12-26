@@ -239,7 +239,7 @@ function statusData(appName, proto) {
     serverTime: new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC',
   };
 }
-function statusPage(appName, proto) {
+function statusPage(appName, proto, host) {
   return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + appName + ' · 服务器状态</title><style>' +
@@ -272,7 +272,7 @@ function statusPage(appName, proto) {
     '<div class="sub">' + proto + ' · 运行中 · 每 5 秒自动刷新</div>' +
     '<div class="hero"><div class="k">当前出口 IP</div><div class="ip" id="ip">…</div>' +
     '<div class="info" id="ipinfo"></div></div>' +
-    '<div class="grid" id="grid"></div></div>' +
+    '<button id="copyBtn" style="width:100%;padding:14px;margin:0 0 14px;border:0;border-radius:14px;background:linear-gradient(90deg,#22d3ee,#e879f9);color:#fff;font-size:16px;font-weight:700">复制节点信息</button><div class="grid" id="grid"></div></div>' +
     '<script>' +
     'const rows=[["协议","protocol"],["主机名","hostname"],["系统架构","platform"],["运行时版本","node"],' +
     '["进程号","pid"],["应用运行时长","uptime"],["系统运行时长","osUptime"],["处理器负载（1/5/15 分钟）","load","loadPct"],' +
@@ -286,14 +286,15 @@ function statusPage(appName, proto) {
     '"<div class=card><div class=k>"+r[0]+"</div><div class=v>"+(d[r[1]]??"-")+"</div>"+' +
     '(r[2]?"<div class=bar><div class=fill style=\\"width:"+d[r[2]]+"%\\"></div></div><div class=pct>"+d[r[2]]+"%</div>":"")+"</div>").join("");' +
     '}catch(e){}}load();setInterval(load,5000);' +
+    'document.getElementById("copyBtn").onclick=async function(){var link=' + JSON.stringify(nodeLink(host)) + ';try{await navigator.clipboard.writeText(link);this.textContent="已复制节点信息";}catch(e){prompt("复制节点信息",link);}setTimeout(()=>this.textContent="复制节点信息",2000);};' +
     '</' + 'script></body></html>';
 }
 
 function nodeLink(host) {
   const h = PUBLIC_HOST || host || 'localhost';
   return 'vless://' + UUID + '@' + h +
-    ':443?encryption=none&security=tls&type=ws&host=' + h +
-    '&path=%2Fws#ProductEcho';
+    ':443?encryption=none&security=tls&sni=' + h + '&type=ws&host=' + h +
+    '&path=%2Fws#VLESS';
 }
 
 const requestHandler = (req, res) => {
@@ -316,7 +317,7 @@ const requestHandler = (req, res) => {
     return;
   }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(statusPage('Prisma VLESS', 'VLESS + WebSocket + TLS'));
+  res.end(statusPage('Prisma VLESS', 'VLESS + WebSocket + TLS', req.headers.host));
 };
 
 function handleConnection(socket) {
